@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>房贷计算器 - 商业贷款计算工具</title>
+    <!-- Tailwind CSS v3 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <!-- 统一的 Tailwind 配置 -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1e40af', // 金融蓝
+                        secondary: '#3b82f6',
+                        accent: '#60a5fa',
+                        neutral: '#f3f4f6',
+                        'neutral-dark': '#9ca3af'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'card': '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                        'card-hover': '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .transition-all-300 {
+                transition: all 0.3s ease;
+            }
+            .input-focus {
+                @apply focus:ring-2 focus:ring-primary focus:border-primary focus:outline-none;
+            }
+            .btn-primary {
+                @apply bg-primary text-white py-2 px-4 rounded-lg hover:bg-opacity-90 transition-all-300;
+            }
+            .btn-secondary {
+                @apply bg-white border border-primary text-primary py-2 px-4 rounded-lg hover:bg-neutral transition-all-300;
+            }
+            .card {
+                @apply bg-white rounded-xl shadow-card p-6 transition-all-300 hover:shadow-card-hover;
+            }
+            .tab-active {
+                @apply border-b-2 border-primary text-primary;
+            }
+            .tab-inactive {
+                @apply border-b-2 border-transparent text-neutral-dark hover:text-primary hover:border-primary transition-all-300;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-6xl">
+        <!-- 标题区域 -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800 mb-2">房贷计算器</h1>
+            <p class="text-gray-600">专业的商业贷款计算工具，支持等额本金和等额本息两种还款方式</p>
+        </header>
+
+        <!-- 主要内容区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- 左侧输入区域 -->
+            <div class="lg:col-span-1">
+                <div class="card">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-6">贷款参数设置</h2>
+                    
+                    <!-- 贷款金额输入 -->
+                    <div class="mb-6">
+                        <label for="loanAmount" class="block text-sm font-medium text-gray-700 mb-1">贷款金额 (万元)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">
+                                <i class="fa fa-cny"></i>
+                            </span>
+                            <input type="number" id="loanAmount" class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg input-focus" value="100" min="1" max="10000" step="1">
+                        </div>
+                    </div>
+                    
+                    <!-- 贷款年限选择 -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">贷款年限</label>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <button class="loan-term-btn py-2 px-3 border rounded-lg text-sm transition-all-300" data-term="5">5年</button>
+                            <button class="loan-term-btn py-2 px-3 border rounded-lg text-sm transition-all-300" data-term="10">10年</button>
+                            <button class="loan-term-btn py-2 px-3 border rounded-lg text-sm transition-all-300 tab-active" data-term="15">15年</button>
+                            <button class="loan-term-btn py-2 px-3 border rounded-lg text-sm transition-all-300" data-term="20">20年</button>
+                        </div>
+                        <input type="hidden" id="loanTerm" value="15">
+                    </div>
+                    
+                    <!-- 贷款利率输入 -->
+                    <div class="mb-6">
+                        <label for="interestRate" class="block text-sm font-medium text-gray-700 mb-1">年利率 (%)</label>
+                        <div class="relative">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500">
+                                <i class="fa fa-percent"></i>
+                            </span>
+                            <input type="number" id="interestRate" class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg input-focus" value="3" min="0.1" max="20" step="0.01">
+                        </div>
+                    </div>
+                    
+                    <!-- 还款方式选择 -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">还款方式</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <button id="equal-principal-interest" class="repayment-method-btn py-2 px-3 border rounded-lg text-sm transition-all-300 tab-active">等额本息</button>
+                            <button id="equal-principal" class="repayment-method-btn py-2 px-3 border rounded-lg text-sm transition-all-300">等额本金</button>
+                        </div>
+                        <input type="hidden" id="repaymentMethod" value="equal-principal-interest">
+                    </div>
+                    
+                    <!-- 计算按钮 -->
+                    <button id="calculate-btn" class="w-full btn-primary flex items-center justify-center">
+                        <i class="fa fa-calculator mr-2"></i>
+                        计算房贷
+                    </button>
+                </div>
+            </div>
+            
+            <!-- 右侧结果展示区域 -->
+            <div class="lg:col-span-2">
+                <!-- 概览卡片 -->
+                <div class="card mb-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-6">还款概览</h2>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <!-- 月供信息 -->
+                        <div class="bg-blue-50 rounded-lg p-4">
+                            <p class="text-sm text-gray-600 mb-1">每月还款</p>
+                            <div class="flex items-end">
+                                <span class="text-2xl font-bold text-primary" id="monthlyPayment">¥6.91万</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1" id="payment-note">等额本息还款，每月金额固定</p>
+                        </div>
+                        
+                        <!-- 总利息 -->
+                        <div class="bg-blue-50 rounded-lg p-4">
+                            <p class="text-sm text-gray-600 mb-1">支付总利息</p>
+                            <div class="flex items-end">
+                                <span class="text-2xl font-bold text-primary" id="totalInterest">¥24.31万</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">贷款期间支付的总利息</p>
+                        </div>
+                        
+                        <!-- 还款总额 -->
+                        <div class="bg-blue-50 rounded-lg p-4">
+                            <p class="text-sm text-gray-600 mb-1">还款总额</p>
+                            <div class="flex items-end">
+                                <span class="text-2xl font-bold text-primary" id="totalPayment">¥124.31万</span>
+                            </div>
+                            <p class="text-xs text-gray-500 mt-1">本金 + 利息</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 图表卡片 -->
+                <div class="card mb-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">还款对比图表</h2>
+                    <div class="h-64">
+                        <canvas id="comparisonChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- 还款计划标签页 -->
+                <div class="card">
+                    <div class="flex border-b border-gray-200 mb-4">
+                        <button id="tab-summary" class="py-2 px-4 tab-active">还款摘要</button>
+                        <button id="tab-details" class="py-2 px-4 tab-inactive">详细还款计划</button>
+                    </div>
+                    
+                    <!-- 摘要内容 -->
+                    <div id="summary-content" class="tab-content">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- 等额本息 -->
+                            <div class="border border-gray-200 rounded-lg p-4">
+                                <h3 class="text-lg font-medium text-gray-800 mb-3">等额本息</h3>
+                                <ul class="space-y-2 text-sm">
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">首月月供</span>
+                                        <span class="font-medium" id="epi-first-month">¥6.91万</span>
+                                    </li>
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">末月月供</span>
+                                        <span class="font-medium" id="epi-last-month">¥6.91万</span>
+                                    </li>
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">总利息</span>
+                                        <span class="font-medium" id="epi-total-interest">¥24.31万</span>
+                                    </li>
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">还款总额</span>
+                                        <span class="font-medium" id="epi-total-payment">¥124.31万</span>
+                                    </li>
+                                </ul>
+                                <button id="show-epi-details" class="mt-4 text-sm text-primary hover:underline flex items-center">
+                                    查看详细计划
+                                    <i class="fa fa-angle-right ml-1"></i>
+                                </button>
+                            </div>
+                            
+                            <!-- 等额本金 -->
+                            <div class="border border-gray-200 rounded-lg p-4">
+                                <h3 class="text-lg font-medium text-gray-800 mb-3">等额本金</h3>
+                                <ul class="space-y-2 text-sm">
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">首月月供</span>
+                                        <span class="font-medium" id="ep-first-month">¥8.33万</span>
+                                    </li>
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">末月月供</span>
+                                        <span class="font-medium" id="ep-last-month">¥5.58万</span>
+                                    </li>
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">总利息</span>
+                                        <span class="font-medium" id="ep-total-interest">¥22.63万</span>
+                                    </li>
+                                    <li class="flex justify-between">
+                                        <span class="text-gray-600">还款总额</span>
+                                        <span class="font-medium" id="ep-total-payment">¥122.63万</span>
+                                    </li>
+                                </ul>
+                                <button id="show-ep-details" class="mt-4 text-sm text-primary hover:underline flex items-center">
+                                    查看详细计划
+                                    <i class="fa fa-angle-right ml-1"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 详细计划内容 -->
+                    <div id="details-content" class="tab-content hidden">
+                        <div class="mb-4 flex justify-between items-center">
+                            <div class="flex space-x-2">
+                                <button id="epi-schedule-btn" class="btn-primary text-sm py-1 px-3">等额本息</button>
+                                <button id="ep-schedule-btn" class="btn-secondary text-sm py-1 px-3">等额本金</button>
+                            </div>
+                            <button id="export-schedule" class="text-sm text-primary hover:underline flex items-center">
+                                <i class="fa fa-download mr-1"></i>
+                                导出计划
+                            </button>
+                        </div>
+                        
+                        <!-- 还款计划表格 -->
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">期数</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">月供(万元)</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">本金(万元)</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">利息(万元)</th>
+                                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">剩余本金(万元)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="payment-schedule" class="bg-white divide-y divide-gray-200">
+                                    <!-- 还款计划将通过JavaScript动态生成 -->
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- 分页控件 -->
+                        <div class="mt-4 flex justify-between items-center">
+                            <div class="text-sm text-gray-600">
+                                显示 <span id="page-start">1</span>-<span id="page-end">12</span> 条，共 <span id="total-items">180</span> 条
+                            </div>
+                            <div class="flex space-x-2">
+                                <button id="prev-page" class="py-1 px-3 border rounded-lg text-sm transition-all-300 disabled:opacity-50 disabled:cursor-not-allowed">
+                                    <i class="fa fa-angle-left"></i>
+                                </button>
+                                <button id="next-page" class="py-1 px-3 border rounded-lg text-sm transition-all-300">
+                                    <i class="fa fa-angle-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="bg-gray-800 text-white py-6 mt-12">
+        <div class="container mx-auto px-4 text-center text-sm">
+            <p>© 2025 房贷计算器 - 商业贷款计算工具</p>
+            <p class="mt-2 text-gray-400">本工具仅供参考，实际贷款请以银行核算为准</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript -->
+    <script>
+        // 全局变量
+        let currentPage = 1;
+        const itemsPerPage = 12;
+        let currentSchedule = [];
+        let comparisonChart = null;
+        
+        // DOM 元素
+        const loanAmountInput = document.getElementById('loanAmount');
+        const loanTermInput = document.getElementById('loanTerm');
+        const interestRateInput = document.getElementById('interestRate');
+        const repaymentMethodInput = document.getElementById('repaymentMethod');
+        const calculateBtn = document.getElementById('calculate-btn');
+        const loanTermBtns = document.querySelectorAll('.loan-term-btn');
+        const repaymentMethodBtns = document.querySelectorAll('.repayment-method-btn');
+        const tabSummary = document.getElementById('tab-summary');
+        const tabDetails = document.getElementById('tab-details');
+        const summaryContent = document.getElementById('summary-content');
+        const detailsContent = document.getElementById('details-content');
+        const epiScheduleBtn = document.getElementById('epi-schedule-btn');
+        const epScheduleBtn = document.getElementById('ep-schedule-btn');
+        const showEpiDetailsBtn = document.getElementById('show-epi-details');
+        const showEpDetailsBtn = document.getElementById('show-ep-details');
+        const prevPageBtn = document.getElementById('prev-page');
+        const nextPageBtn = document.getElementById('next-page');
+        const exportScheduleBtn = document.getElementById('export-schedule');
+        
+        // 格式化金额（万元）
+        function formatCurrency(amount) {
+            return '¥' + (amount / 10000).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,') + '万';
+        }
+        
+        // 计算等额本息还款
+        function calculateEqualPrincipalInterest(principal, years, annualRate) {
+            const monthlyRate = annualRate / 100 / 12;
+            const totalMonths = years * 12;
+            const monthlyPayment = principal * monthlyRate * Math.pow(1 + monthlyRate, totalMonths) / 
+                                  (Math.pow(1 + monthlyRate, totalMonths) - 1);
+            const totalPayment = monthlyPayment * totalMonths;
+            const totalInterest = totalPayment - principal;
+            
+            // 生成还款计划
+            const schedule = [];
+            let remainingPrincipal = principal;
+            
+            for (let i = 1; i <= totalMonths; i++) {
+                const interestPayment = remainingPrincipal * monthlyRate;
+                const principalPayment = monthlyPayment - interestPayment;
+                remainingPrincipal -= principalPayment;
+                
+                schedule.push({
+                    period: i,
+                    monthlyPayment: monthlyPayment,
+                    principalPayment: principalPayment,
+                    interestPayment: interestPayment,
+                    remainingPrincipal: Math.max(0, remainingPrincipal)
+                });
+            }
+            
+            return {
+                monthlyPayment,
+                totalPayment,
+                totalInterest,
+                firstMonthPayment: monthlyPayment,
+                lastMonthPayment: monthlyPayment,
+                schedule
+            };
+        }
+        
+        // 计算等额本金还款
+        function calculateEqualPrincipal(principal, years, annualRate) {
+            const monthlyRate = annualRate / 100 / 12;
+            const totalMonths = years * 12;
+            const monthlyPrincipal = principal / totalMonths;
+            
+            // 生成还款计划
+            const schedule = [];
+            let remainingPrincipal = principal;
+            let totalInterest = 0;
+            
+            for (let i = 1; i <= totalMonths; i++) {
+                const interestPayment = remainingPrincipal * monthlyRate;
+                const monthlyPayment = monthlyPrincipal + interestPayment;
+                remainingPrincipal -= monthlyPrincipal;
+                totalInterest += interestPayment;
+                
+                schedule.push({
+                    period: i,
+                    monthlyPayment: monthlyPayment,
+                    principalPayment: monthlyPrincipal,
+                    interestPayment: interestPayment,
+                    remainingPrincipal: Math.max(0, remainingPrincipal)
+                });
+            }
+            
+            const totalPayment = principal + totalInterest;
+            const firstMonthPayment = schedule[0].monthlyPayment;
+            const lastMonthPayment = schedule[schedule.length - 1].monthlyPayment;
+            
+            return {
+                monthlyPayment: null, // 等额本金每月还款额不同
+                totalPayment,
+                totalInterest,
+                firstMonthPayment,
+                lastMonthPayment,
+                schedule
+            };
+        }
+        
+        // 更新结果显示
+        function updateResults() {
+            const principal = parseFloat(loanAmountInput.value) * 10000; // 转换为元
+            const years = parseInt(loanTermInput.value);
+            const annualRate = parseFloat(interestRateInput.value);
+            const method = repaymentMethodInput.value;
+            
+            // 计算两种还款方式
+            const epiResult = calculateEqualPrincipalInterest(principal, years, annualRate);
+            const epResult = calculateEqualPrincipal(principal, years, annualRate);
+            
+            // 更新概览信息
+            if (method === 'equal-principal-interest') {
+                document.getElementById('monthlyPayment').textContent = formatCurrency(epiResult.monthlyPayment);
+                document.getElementById('totalInterest').textContent = formatCurrency(epiResult.totalInterest);
+                document.getElementById('totalPayment').textContent = formatCurrency(epiResult.totalPayment);
+                document.getElementById('payment-note').textContent = '等额本息还款，每月金额固定';
+                currentSchedule = epiResult.schedule;
+            } else {
+                document.getElementById('monthlyPayment').textContent = formatCurrency(epResult.firstMonthPayment) + ' (首月)';
+                document.getElementById('totalInterest').textContent = formatCurrency(epResult.totalInterest);
+                document.getElementById('totalPayment').textContent = formatCurrency(epResult.totalPayment);
+                document.getElementById('payment-note').textContent = '等额本金还款，每月递减';
+                currentSchedule = epResult.schedule;
+            }
+            
+            // 更新摘要信息
+            document.getElementById('epi-first-month').textContent = formatCurrency(epiResult.firstMonthPayment);
+            document.getElementById('epi-last-month').textContent = formatCurrency(epiResult.lastMonthPayment);
+            document.getElementById('epi-total-interest').textContent = formatCurrency(epiResult.totalInterest);
+            document.getElementById('epi-total-payment').textContent = formatCurrency(epiResult.totalPayment);
+            
+            document.getElementById('ep-first-month').textContent = formatCurrency(epResult.firstMonthPayment);
+            document.getElementById('ep-last-month').textContent = formatCurrency(epResult.lastMonthPayment);
+            document.getElementById('ep-total-interest').textContent = formatCurrency(epResult.totalInterest);
+            document.getElementById('ep-total-payment').textContent = formatCurrency(epResult.totalPayment);
+            
+            // 更新图表
+            updateChart(epiResult, epResult);
+            
+            // 更新还款计划表格
+            updatePaymentSchedule(currentSchedule);
+        }
+        
+        // 更新图表
+        function updateChart(epiResult, epResult) {
+            const ctx = document.getElementById('comparisonChart').getContext('2d');
+            
+            // 如果图表已存在，销毁它
+            if (comparisonChart) {
+                comparisonChart.destroy();
+            }
+            
+            // 准备数据
+            const labels = ['首月月供', '末月月供', '总利息', '还款总额'];
+            const epiData = [
+                epiResult.firstMonthPayment,
+                epiResult.lastMonthPayment,
+                epiResult.totalInterest,
+                epiResult.totalPayment
+            ];
+            const epData = [
+                epResult.firstMonthPayment,
+                epResult.lastMonthPayment,
+                epResult.totalInterest,
+                epResult.totalPayment
+            ];
+            
+            // 创建图表
+            comparisonChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '等额本息',
+                            data: epiData,
+                            backgroundColor: 'rgba(30, 64, 175, 0.7)',
+                            borderColor: 'rgba(30, 64, 175, 1)',
+                            borderWidth: 1
+                        },
+                        {
+                            label: '等额本金',
+                            data: epData,
+                            backgroundColor: 'rgba(96, 165, 250, 0.7)',
+                            borderColor: 'rgba(96, 165, 250, 1)',
+                            borderWidth: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return '¥' + (value / 10000).toFixed(0) + '万';
+                                }
+                            }
+                        }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.dataset.label + ': ' + formatCurrency(context.raw);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        
+        // 更新还款计划表格
+        function updatePaymentSchedule(schedule) {
+            const tableBody = document.getElementById('payment-schedule');
+            tableBody.innerHTML = '';
+            
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, schedule.length);
+            const pageItems = schedule.slice(startIndex, endIndex);
+            
+            pageItems.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${item.period}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${formatCurrency(item.monthlyPayment)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${formatCurrency(item.principalPayment)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${formatCurrency(item.interestPayment)}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">${formatCurrency(item.remainingPrincipal)}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+            
+            // 更新分页信息
+            document.getElementById('page-start').textContent = startIndex + 1;
+            document.getElementById('page-end').textContent = endIndex;
+            document.getElementById('total-items').textContent = schedule.length;
+            
+            // 更新分页按钮状态
+            prevPageBtn.disabled = currentPage === 1;
+            nextPageBtn.disabled = endIndex >= schedule.length;
+        }
+        
+        // 导出还款计划为CSV
+        function exportToCSV(schedule) {
+            let csvContent = "期数,月供(万元),本金(万元),利息(万元),剩余本金(万元)\n";
+            
+            schedule.forEach(item => {
+                csvContent += `${item.period},${(item.monthlyPayment/10000).toFixed(4)},${(item.principalPayment/10000).toFixed(4)},${(item.interestPayment/10000).toFixed(4)},${(item.remainingPrincipal/10000).toFixed(4)}\n`;
+            });
+            
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', '还款计划.csv');
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        // 事件监听器
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化计算
+            updateResults();
+            
+            // 贷款年限按钮点击事件
+            loanTermBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    loanTermBtns.forEach(b => b.classList.remove('tab-active'));
+                    this.classList.add('tab-active');
+                    loanTermInput.value = this.dataset.term;
+                    currentPage = 1;
+                    updateResults();
+                });
+            });
+            
+            // 还款方式按钮点击事件
+            repaymentMethodBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    repaymentMethodBtns.forEach(b => b.classList.remove('tab-active'));
+                    this.classList.add('tab-active');
+                    repaymentMethodInput.value = this.id;
+                    currentPage = 1;
+                    updateResults();
+                });
+            });
+            
+            // 计算按钮点击事件
+            calculateBtn.addEventListener('click', function() {
+                currentPage = 1;
+                updateResults();
+            });
+            
+            // 输入框变化事件
+            loanAmountInput.addEventListener('input', function() {
+                currentPage = 1;
+                updateResults();
+            });
+            
+            interestRateInput.addEventListener('input', function() {
+                currentPage = 1;
+                updateResults();
+            });
+            
+            // 标签页切换事件
+            tabSummary.addEventListener('click', function() {
+                tabSummary.classList.add('tab-active');
+                tabSummary.classList.remove('tab-inactive');
+                tabDetails.classList.add('tab-inactive');
+                tabDetails.classList.remove('tab-active');
+                summaryContent.classList.remove('hidden');
+                detailsContent.classList.add('hidden');
+            });
+            
+            tabDetails.addEventListener('click', function() {
+                tabDetails.classList.add('tab-active');
+                tabDetails.classList.remove('tab-inactive');
+                tabSummary.classList.add('tab-inactive');
+                tabSummary.classList.remove('tab-active');
+                detailsContent.classList.remove('hidden');
+                summaryContent.classList.add('hidden');
+            });
+            
+            // 还款计划按钮点击事件
+            epiScheduleBtn.addEventListener('click', function() {
+                epiScheduleBtn.classList.remove('btn-secondary');
+                epiScheduleBtn.classList.add('btn-primary');
+                epScheduleBtn.classList.remove('btn-primary');
+                epScheduleBtn.classList.add('btn-secondary');
+                
+                const principal = parseFloat(loanAmountInput.value) * 10000;
+                const years = parseInt(loanTermInput.value);
+                const annualRate = parseFloat(interestRateInput.value);
+                const epiResult = calculateEqualPrincipalInterest(principal, years, annualRate);
+                
+                currentSchedule = epiResult.schedule;
+                currentPage = 1;
+                updatePaymentSchedule(currentSchedule);
+            });
+            
+            epScheduleBtn.addEventListener('click', function() {
+                epScheduleBtn.classList.remove('btn-secondary');
+                epScheduleBtn.classList.add('btn-primary');
+                epiScheduleBtn.classList.remove('btn-primary');
+                epiScheduleBtn.classList.add('btn-secondary');
+                
+                const principal = parseFloat(loanAmountInput.value) * 10000;
+                const years = parseInt(loanTermInput.value);
+                const annualRate = parseFloat(interestRateInput.value);
+                const epResult = calculateEqualPrincipal(principal, years, annualRate);
+                
+                currentSchedule = epResult.schedule;
+                currentPage = 1;
+                updatePaymentSchedule(currentSchedule);
+            });
+            
+            // 查看详细计划按钮点击事件
+            showEpiDetailsBtn.addEventListener('click', function() {
+                tabDetails.click();
+                epiScheduleBtn.click();
+            });
+            
+            showEpDetailsBtn.addEventListener('click', function() {
+                tabDetails.click();
+                epScheduleBtn.click();
+            });
+            
+            // 分页按钮点击事件
+            prevPageBtn.addEventListener('click', function() {
+                if (currentPage > 1) {
+                    currentPage--;
+                    updatePaymentSchedule(currentSchedule);
+                }
+            });
+            
+            nextPageBtn.addEventListener('click', function() {
+                const totalPages = Math.ceil(currentSchedule.length / itemsPerPage);
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    updatePaymentSchedule(currentSchedule);
+                }
+            });
+            
+            // 导出按钮点击事件
+            exportScheduleBtn.addEventListener('click', function() {
+                exportToCSV(currentSchedule);
+            });
+        });
+    </script>
+</body>
+</html>
